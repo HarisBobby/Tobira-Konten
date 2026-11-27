@@ -40,12 +40,15 @@ const $=i=>document.getElementById(i),B='https://generativelanguage.googleapis.c
 const st=()=>{try{return JSON.parse(localStorage.getItem('vo')||'{}')}catch{return{}}};
 const s0=st();['key','mt','mi','ms','src','pu','pk'].forEach(k=>{if(s0[k]&&(s0.v===2||!['mt','mi','ms'].includes(k)))$(k).value=s0[k]});
 const log=t=>{$('log').textContent+=t+'\n';$('log').scrollTop=1e9};
-async function gem(model,body,n=2){
+async function gem(model,body,n=4){
  for(let i=0;i<=n;i++){
   const r=await fetch(B+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':$('key').value.trim()},body:JSON.stringify(body)});
   if(r.ok)return r.json();
-  if(i==n){const e=await r.text();throw new Error(r.status+': '+e.slice(0,200))}
-  await new Promise(z=>setTimeout(z,2500))}}
+  const e=await r.text();
+  if(![500,503].includes(r.status)||i==n)throw new Error(r.status+': '+e.slice(0,200));
+  const d=4*(i+1);log(`  ⏳ Gemini sibuk (${r.status}), coba lagi ${d} dtk...`);await new Promise(z=>setTimeout(z,d*1000))}}
+async function gemT(body){const ms=[$('mt').value,'gemini-3.6-flash','gemini-3.5-flash'];
+ for(let i=0;i<ms.length;i++){try{return await gem(ms[i],body,i==ms.length-1?4:1)}catch(e){if(i==ms.length-1||!/^(503|500|404)/.test(e.message))throw e;log('  ↪ pindah ke model '+ms[i+1])}}}
 const part=(j,k)=>{const p=(j.candidates?.[0]?.content?.parts||[]).find(x=>x[k]);if(!p)throw new Error('Respons kosong/ditolak');return p[k]};
 let ac;
 const sleep=ms=>new Promise(z=>setTimeout(z,ms));let lastP=0;
@@ -97,7 +100,7 @@ $('go').onclick=async()=>{
   ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
   const vert=$('rasio').value==='9:16',n=Math.min(24,$('dur').value*6);
   log('1/3 Menulis naskah...');
-  const j=await gem($('mt').value,{contents:[{parts:[{text:`Buat naskah video bahasa Indonesia, gaya ${$('narasi').value}, topik: "${judul}". Tepat ${n} scene, tiap narasi 1-2 kalimat (±25 kata). Balas JSON: {"character":"deskripsi visual karakter utama yang konsisten (Inggris)","scenes":[{"narration":"...","image":"deskripsi gambar scene (Inggris, tanpa teks di gambar)"}]}`}]}],generationConfig:{responseMimeType:'application/json'}});
+  const j=await gemT({contents:[{parts:[{text:`Buat naskah video bahasa Indonesia, gaya ${$('narasi').value}, topik: "${judul}". Tepat ${n} scene, tiap narasi 1-2 kalimat (±25 kata). Balas JSON: {"character":"deskripsi visual karakter utama yang konsisten (Inggris)","scenes":[{"narration":"...","image":"deskripsi gambar scene (Inggris, tanpa teks di gambar)"}]}`}]}],generationConfig:{responseMimeType:'application/json'}});
   const plan=JSON.parse(part(j,'text')),sc=plan.scenes;
   const kar=$('kar').value.trim()||plan.character||'';
   const items=[];
