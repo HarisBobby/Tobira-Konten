@@ -21,7 +21,7 @@ video,canvas{width:100%;border-radius:12px;margin-top:12px;background:#000}canva
 <div><label>Rasio</label><select id="rasio"><option value="9:16">9:16 (Shorts/TikTok)</option><option value="16:9">16:9 (YouTube)</option></select></div></div>
 <label>Gaya visual (tap untuk memilih)</label><input type="hidden" id="gaya"><div id="gg"></div>
 <button id="smp" type="button" style="background:var(--card);color:var(--ac);border:1px solid #274036;margin-top:8px;font-weight:600">🖼️ Buat contoh gambar asli (6 gambar)</button>
-<div style="color:var(--mu);font-size:11px;margin-top:4px">Gambar awal hanya ilustrasi perkiraan. Tombol di atas membuat contoh sungguhan pakai API key-mu, lalu disimpan.</div>
+<div style="color:var(--mu);font-size:11px;margin-top:4px">Gambar awal hanya ilustrasi perkiraan. Tombol di atas membuat contoh sungguhan pakai API key-mu, lalu disimpan. Gaya bertanda ▶ digambar & digerakkan langsung di HP (tanpa API gambar).</div>
 <div class="row"><div><label>Gaya narasi</label><select id="narasi"><option>santai dan ngobrol</option><option>dokumenter serius</option><option>lucu dan ngegas</option><option>storytelling dramatis</option></select></div>
 <div><label>Suara</label><select id="voice"><option>Kore</option><option>Puck</option><option>Charon</option><option>Aoede</option></select></div></div>
 <label>Karakter utama (opsional)</label><input id="kar" placeholder="anak laki-laki berkaos merah, rambut keriting">
@@ -49,6 +49,41 @@ async function gem(model,body,n=4){
   const d=4*(i+1);log(`  ⏳ Gemini sibuk (${r.status}), coba lagi ${d} dtk...`);await new Promise(z=>setTimeout(z,d*1000))}}
 async function gemT(body){const ms=[$('mt').value,'gemini-3.6-flash','gemini-3.5-flash'];
  for(let i=0;i<ms.length;i++){try{return await gem(ms[i],body,i==ms.length-1?4:1)}catch(e){if(i==ms.length-1||!/^(503|500|404)/.test(e.message))throw e;log('  ↪ pindah ke model '+ms[i+1])}}}
+const SK={stickman:{c2:'#ffb703',lw:.3},cartoon:{c:'#e63946',c2:'#4361ee',cartoon:1,head:'#ffd9b3'},sil:{c:'#000',c2:'#000',lw:.4,sil:1,head:'#000'},board:{c:'#1d3557',c2:'#e63946',lw:.28,bg:'#f8f8f2'},neon:{c:'#39ff14',c2:'#ff2bd6',lw:.28,bg:'#05060f',glow:1}};
+let SKIN=SK.stickman;const isSk=v=>v==='stickman'||v.startsWith('skin:');
+function actor(c,a,t,W,H,gy,u,col,sk){
+ const act=a.act||'idle',ph=t*({run:10,walk:5,dance:6,jump:5}[act]||2);let x=(+a.x||.5)*W,y=gy;const sw=Math.sin(ph);
+ if(act=='walk'||act=='run')x+=Math.sin(t*(act=='run'?1.4:.8))*W*(act=='run'?.14:.07);
+ if(act=='jump')y-=Math.abs(sw)*u*2.2;if(act=='dance')x+=Math.sin(ph/2)*u*.5;
+ let la=.25*sw,ra=-.25*sw,ll=.12,rl=-.12;
+ if(act=='walk'||act=='run'){ll=.6*sw;rl=-.6*sw;la=-ll*1.2;ra=-rl*1.2}
+ else if(act=='wave'){ra=2.4+.5*sw;la=-.2}
+ else if(act=='jump'){la=-2.6;ra=2.6;ll=-.35;rl=.35}
+ else if(act=='dance'){la=-(1.8+sw*.8);ra=1.8-sw*.8;ll=.3*sw;rl=-.3*sw}
+ else if(act=='think'){ra=2.7;la=-.2}
+ const L=(x1,y1,an,l)=>{c.moveTo(x1,y1);c.lineTo(x1+Math.sin(an)*l,y1+Math.cos(an)*l)};
+ const ln=(f,w,k)=>{c.strokeStyle=k;c.lineWidth=w;c.beginPath();f();c.stroke()};
+ c.lineCap='round';if(sk.glow){c.shadowColor=col;c.shadowBlur=u*.9}
+ if(sk.cartoon){ln(()=>{L(x,y-2*u,ll,2*u);L(x,y-2*u,rl,2*u)},u*.5,'#264653');ln(()=>{c.moveTo(x,y-2*u);c.lineTo(x,y-3.8*u)},u*1.1,col);ln(()=>{L(x,y-3.6*u,la,1.7*u);L(x,y-3.6*u,ra,1.7*u)},u*.4,sk.head)}
+ else ln(()=>{c.moveTo(x,y-2*u);c.lineTo(x,y-4*u);L(x,y-3.6*u,la,1.7*u);L(x,y-3.6*u,ra,1.7*u);L(x,y-2*u,ll,2*u);L(x,y-2*u,rl,2*u)},u*(sk.lw||.3),col);
+ const hy=y-4.85*u;c.beginPath();c.arc(x,hy,.85*u,0,7);if(sk.head){c.fillStyle=sk.head;c.fill()}
+ c.strokeStyle=sk.cartoon?'#222':col;c.lineWidth=u*.25;c.stroke();
+ if(!sk.sil){const ink=sk.cartoon?'#222':col;c.fillStyle=ink;c.strokeStyle=ink;
+  [-.3,.3].forEach(d=>{c.beginPath();c.arc(x+d*u,hy-.15*u,.09*u,0,7);c.fill()});
+  c.lineWidth=u*.12;c.beginPath();c.ellipse(x,hy+.32*u,.25*u,Math.abs(Math.sin(t*14))*.2*u+.03*u,0,0,7);c.stroke()}
+ if(act=='think'){c.font=u*1.2+'px sans-serif';c.fillText('💭',x+u*1.3,hy-u*1.2)}
+ c.shadowBlur=0}
+function stick(c,sc,t,W,H,sk){
+ const bg=sk.bg||sc.bg||'#1e3a5f',m=/^#?([0-9a-f]{6})$/i.exec(bg),n=m?parseInt(m[1],16):0,lum=.3*(n>>16)+.59*(n>>8&255)+.11*(n&255);
+ if(sk.sil){const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,bg);g.addColorStop(1,'#ffb26b');c.fillStyle=g}else c.fillStyle=bg;
+ c.fillRect(0,0,W,H);
+ const fg=sk.c||(lum>150?'#1b1b1b':'#fff'),gy=H*.76,u=H*.055;
+ c.shadowColor=fg;c.shadowBlur=sk.glow?u*.8:0;c.strokeStyle=fg;c.lineWidth=3;c.beginPath();c.moveTo(0,gy);c.lineTo(W,gy);c.stroke();
+ c.textAlign='center';c.textBaseline='middle';if(sk.sil)c.filter='brightness(0)';
+ (sc.props||[]).slice(0,4).forEach((p,i)=>{const s=Math.min(.3,Math.max(.05,+p.s||.12))*H;c.font=s+'px sans-serif';c.fillText(p.e||'⭐',(+p.x||.5)*W,(+p.y||.4)*H+Math.sin(t*2+i)*s*.06)});
+ c.filter='none';c.shadowBlur=0;
+ (sc.actors||[]).slice(0,2).forEach((a,i)=>actor(c,a,t+i*.7,W,H,gy,u,i?sk.c2:fg,sk));
+ c.textBaseline='alphabetic'}
 const part=(j,k)=>{const p=(j.candidates?.[0]?.content?.parts||[]).find(x=>x[k]);if(!p)throw new Error('Respons kosong/ditolak');return p[k]};
 let ac;
 const sleep=ms=>new Promise(z=>setTimeout(z,ms));let lastP=0;
@@ -81,8 +116,8 @@ async function render(items,W,H){
   const src=ac.createBufferSource();src.buffer=it.buf;src.connect(dest);
   const d=it.buf.duration+.4,t0=performance.now();src.start();
   await new Promise(res=>{(function f(){const p=(performance.now()-t0)/1000/d;if(p>=1)return res();
-   const z=1+.1*p,s=Math.max(W/it.img.width,H/it.img.height)*z,w=it.img.width*s,h=it.img.height*s;
-   c.drawImage(it.img,(W-w)/2,(H-h)/2,w,h);
+   if(it.sc)stick(c,it.sc,(performance.now()-t0)/1000,W,H,SKIN);else{const mo=it.m||0,z=mo==1?1.12-.12*p:mo>=2?1.12:1+.12*p,s=Math.max(W/it.img.width,H/it.img.height)*z,w=it.img.width*s,h=it.img.height*s,ox=mo==2?(p-.5)*W*.08:mo==3?(.5-p)*W*.08:0;
+   c.drawImage(it.img,(W-w)/2+ox,(H-h)/2,w,h)}
    c.font='bold '+fs+'px sans-serif';c.textAlign='center';
    const L=wrap(c,it.text,W*.88),lh=fs*1.3,bh=L.length*lh+fs;
    c.fillStyle='rgba(0,0,0,.55)';c.fillRect(0,H*.9-bh,W,bh);c.fillStyle='#fff';
@@ -98,31 +133,31 @@ $('go').onclick=async()=>{
  let wl;try{wl=await navigator.wakeLock?.request('screen')}catch{}
  try{
   ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
-  const vert=$('rasio').value==='9:16',n=Math.min(24,$('dur').value*6);
+  SKIN=SK[$('gaya').value.replace('skin:','')]||SK.stickman;const isS=isSk($('gaya').value),vert=$('rasio').value==='9:16',n=Math.min(24,$('dur').value*6);
   log('1/3 Menulis naskah...');
-  const j=await gemT({contents:[{parts:[{text:`Buat naskah video bahasa Indonesia, gaya ${$('narasi').value}, topik: "${judul}". Tepat ${n} scene, tiap narasi 1-2 kalimat (±25 kata). Balas JSON: {"character":"deskripsi visual karakter utama yang konsisten (Inggris)","scenes":[{"narration":"...","image":"deskripsi gambar scene (Inggris, tanpa teks di gambar)"}]}`}]}],generationConfig:{responseMimeType:'application/json'}});
+  const j=await gemT({contents:[{parts:[{text:isS?`Buat naskah video animasi karakter orang-orangan bahasa Indonesia, gaya ${$('narasi').value}, topik: "${judul}". Tepat ${n} scene, narasi tiap scene 1-2 kalimat (±25 kata). Balas JSON: {"scenes":[{"narration":"...","bg":"#hex warna latar sesuai suasana","actors":[{"x":0.2-0.8,"act":"idle|walk|run|wave|jump|dance|think"}],"props":[{"e":"satu emoji relevan","x":0-1,"y":0-0.7,"s":0.05-0.2}]}]}. Maksimal 2 actors dan 4 props per scene, aksi dan props harus cocok dengan isi narasi.`:`Buat naskah video bahasa Indonesia, gaya ${$('narasi').value}, topik: "${judul}". Tepat ${n} scene, tiap narasi 1-2 kalimat (±25 kata). Balas JSON: {"character":"deskripsi visual karakter utama yang konsisten (Inggris)","scenes":[{"narration":"...","image":"deskripsi gambar scene (Inggris, tanpa teks di gambar)"}]}`}]}],generationConfig:{responseMimeType:'application/json'}});
   const plan=JSON.parse(part(j,'text')),sc=plan.scenes;
   const kar=$('kar').value.trim()||plan.character||'';
   const items=[];
   for(let i=0;i<sc.length;i++){
    log(`2/3 Scene ${i+1}/${sc.length}: gambar + suara...`);
-   const img=await getImg(`${$('gaya').value}. ${vert?'Vertical 9:16':'Horizontal 16:9'} composition. Main character: ${kar}. Scene: ${sc[i].image}. No text or captions in the image.`,vert?540:960,vert?960:540);
+   const img=isS?null:await getImg(`${$('gaya').value}. ${vert?'Vertical 9:16':'Horizontal 16:9'} composition. Main character: ${kar}. Scene: ${sc[i].image}. No text or captions in the image.`,vert?540:960,vert?960:540);
    const tj=await gem($('ms').value,{contents:[{parts:[{text:sc[i].narration}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$('voice').value}}}}});
-   items.push({img,buf:pcm(part(tj,'inlineData').data),text:sc[i].narration})}
+   items.push({img,m:i%4,sc:isS?sc[i]:null,buf:pcm(part(tj,'inlineData').data),text:sc[i].narration})}
   log('3/3 Merekam video (layar jangan dikunci, tab jangan ditutup)...');
   const out=await render(items,vert?540:960,vert?960:540);
   const u=URL.createObjectURL(out.blob),v=$('vid');v.src=u;v.style.display='block';
   const a=$('dl');a.href=u;a.download=`video.${out.ext}`;a.style.display='block';log('Selesai ✅')
  }catch(e){log('❌ '+e.message)}
  wl?.release?.();b.disabled=false};
-const G=[['Kartun 2D','cute 2D cartoon illustration, flat colors','linear-gradient(135deg,#ffd36e,#ff8fa3)','🧸'],['3D Pixar','3D Pixar-style render','linear-gradient(135deg,#6ec6ff,#7b6bff)','🧊'],['Realistis','cinematic realistic photo','linear-gradient(135deg,#3a3a3a,#9a8f7a)','🎞️'],['Doodle','hand-drawn doodle on whiteboard','linear-gradient(135deg,#fff,#cfd8dc)','✏️'],['Cat air','watercolor storybook illustration','linear-gradient(135deg,#bde0fe,#ffc8dd)','🎨'],['Anime','anime style, vibrant','linear-gradient(135deg,#ff6ec4,#7873f5)','🌸']];
+const G=[['Kartun 2D','cute 2D cartoon illustration, flat colors','linear-gradient(135deg,#ffd36e,#ff8fa3)','🧸'],['3D Pixar','3D Pixar-style render','linear-gradient(135deg,#6ec6ff,#7b6bff)','🧊'],['Realistis','cinematic realistic photo','linear-gradient(135deg,#3a3a3a,#9a8f7a)','🎞️'],['Doodle','hand-drawn doodle on whiteboard','linear-gradient(135deg,#fff,#cfd8dc)','✏️'],['Cat air','watercolor storybook illustration','linear-gradient(135deg,#bde0fe,#ffc8dd)','🎨'],['Anime','anime style, vibrant','linear-gradient(135deg,#ff6ec4,#7873f5)','🌸'],['Stickman ▶','stickman','linear-gradient(135deg,#1e3a5f,#3ddc97)','🕴️'],['Kartun bulat ▶','skin:cartoon','linear-gradient(135deg,#e63946,#ffd9b3)','🧑'],['Siluet ▶','skin:sil','linear-gradient(180deg,#264653,#ffb26b)','🌅'],['Papan tulis ▶','skin:board','linear-gradient(135deg,#f8f8f2,#cfd8dc)','🖊️'],['Neon ▶','skin:neon','linear-gradient(135deg,#05060f,#ff2bd6)','💡']];
 let sel=0;const th=(()=>{try{return JSON.parse(localStorage.getItem('vth')||'{}')}catch{return{}}})();
 function drawG(){$('gg').innerHTML=G.map((g,i)=>{const t=th[g[1]];return `<div class="gc${i==sel?' on':''}" data-i="${i}"><div class="gi" style="background:${t?`url(${t}) center/cover`:g[2]}">${t?'':g[3]}</div>${g[0]}</div>`}).join('');$('gaya').value=G[sel][1]}
 $('gg').onclick=e=>{const c=e.target.closest('.gc');if(c){sel=+c.dataset.i;drawG()}};
 $('smp').onclick=async()=>{
  if($('src').value==='gemini'&&!$('key').value.trim())return alert('Isi API key di Pengaturan dulu.');
  const b=$('smp');b.disabled=true;
- for(let i=0;i<G.length;i++){b.textContent=`Membuat contoh ${i+1}/${G.length}...`;
+ for(let i=0;i<G.length;i++){if(isSk(G[i][1]))continue;b.textContent=`Membuat contoh ${i+1}/${G.length}...`;
   try{const img=await getImg(`${G[i][1]}. A friendly cat baking bread in a cozy kitchen. Square composition. No text.`,512,512),c=document.createElement('canvas');c.width=c.height=200;
    const s=Math.max(200/img.width,200/img.height);c.getContext('2d').drawImage(img,(200-img.width*s)/2,(200-img.height*s)/2,img.width*s,img.height*s);
    th[G[i][1]]=c.toDataURL('image/jpeg',.7);try{localStorage.setItem('vth',JSON.stringify(th))}catch{}drawG()}catch(e){log('Contoh '+G[i][0]+' gagal: '+e.message)}}
