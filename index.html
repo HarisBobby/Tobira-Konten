@@ -116,5 +116,5 @@ $('smp').onclick=async()=>{
    th[G[i][1]]=c.toDataURL('image/jpeg',.7);try{localStorage.setItem('vth',JSON.stringify(th))}catch{}drawG()}catch(e){log('Contoh '+G[i][0]+' gagal: '+e.message)}}
  b.textContent='🖼️ Buat contoh gambar asli (6 gambar)';b.disabled=false};
 drawG();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 </script></body></html>
