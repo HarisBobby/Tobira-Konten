@@ -28,6 +28,7 @@ video,canvas{width:100%;border-radius:12px;margin-top:12px;background:#000}canva
 <details><summary>⚙️ Pengaturan API</summary>
 <label>Gemini API key (disimpan hanya di browser ini)</label><input id="key" type="password" placeholder="AIza...">
 <label>Sumber gambar</label><select id="src"><option value="pollinations">Pollinations (gratis, tanpa key)</option><option value="gemini">Gemini (perlu kuota/penagihan)</option></select>
+<label>Pollinations key (opsional, dari enter.pollinations.ai; tanpa batas 45 dtk)</label><input id="pk" type="password" placeholder="sk_... atau pk_...">
 <label>Alamat Pollinations (ganti kalau berubah)</label><input id="pu" value="https://image.pollinations.ai/prompt">
 <label>Model teks</label><input id="mt" value="gemini-3.8-flash">
 <label>Model gambar</label><input id="mi" value="gemini-3.1-flash-image">
@@ -37,7 +38,7 @@ video,canvas{width:100%;border-radius:12px;margin-top:12px;background:#000}canva
 <script>
 const $=i=>document.getElementById(i),B='https://generativelanguage.googleapis.com/v1beta/models/';
 const st=()=>{try{return JSON.parse(localStorage.getItem('vo')||'{}')}catch{return{}}};
-const s0=st();['key','mt','mi','ms','src','pu'].forEach(k=>{if(s0[k]&&(s0.v===2||!['mt','mi','ms'].includes(k)))$(k).value=s0[k]});
+const s0=st();['key','mt','mi','ms','src','pu','pk'].forEach(k=>{if(s0[k]&&(s0.v===2||!['mt','mi','ms'].includes(k)))$(k).value=s0[k]});
 const log=t=>{$('log').textContent+=t+'\n';$('log').scrollTop=1e9};
 async function gem(model,body,n=2){
  for(let i=0;i<=n;i++){
@@ -47,11 +48,19 @@ async function gem(model,body,n=2){
   await new Promise(z=>setTimeout(z,2500))}}
 const part=(j,k)=>{const p=(j.candidates?.[0]?.content?.parts||[]).find(x=>x[k]);if(!p)throw new Error('Respons kosong/ditolak');return p[k]};
 let ac;
+const sleep=ms=>new Promise(z=>setTimeout(z,ms));let lastP=0;
 async function getImg(p,w,h){
  if($('src').value==='gemini'){const j=await gem($('mi').value,{contents:[{parts:[{text:p}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}});const im=part(j,'inlineData');return loadImg(`data:${im.mimeType};base64,${im.data}`)}
- for(let k=0;k<3;k++){try{const r=await fetch($('pu').value.replace(/\/$/,'')+'/'+encodeURIComponent(p.slice(0,700))+`?width=${w}&height=${h}&nologo=true&seed=${Math.floor(Math.random()*1e6)}`);
-  if(!r.ok)throw new Error(r.status);return await loadImg(URL.createObjectURL(await r.blob()))}
-  catch(e){if(k==2)throw new Error('Pollinations gagal ('+(e.message||'bukan gambar')+')');await new Promise(z=>setTimeout(z,3000))}}}
+ const pk=$('pk').value.trim();
+ for(let k=0;k<4;k++){
+  if(!pk){const w8=lastP+46000-Date.now();if(w8>0){log(`  ⏳ jatah gratis Pollinations: tunggu ${Math.ceil(w8/1000)} dtk...`);await sleep(w8)}}
+  lastP=Date.now();
+  const base=pk?'https://gen.pollinations.ai/image':$('pu').value.replace(/\/$/,'');
+  const q=`?width=${w}&height=${h}&nologo=true&seed=${Math.floor(Math.random()*1e6)}`+(pk?`&key=${encodeURIComponent(pk)}`:'');
+  try{const r=await fetch(base+'/'+encodeURIComponent(p.slice(0,700))+q);
+   if(r.status===402&&!pk){log('  ⏳ kena batas gratis, menunggu 50 dtk...');await sleep(50000);lastP=Date.now();continue}
+   if(!r.ok)throw new Error(r.status);return await loadImg(URL.createObjectURL(await r.blob()))}
+  catch(e){if(k==3)throw new Error('Pollinations gagal ('+(e.message||'bukan gambar')+')');await sleep(3000)}}}
 function pcm(b64){const bin=atob(b64),n=bin.length>>1,f=new Float32Array(n);
  for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;if(v>=32768)v-=65536;f[i]=v/32768}
  const b=ac.createBuffer(1,n,24000);b.copyToChannel(f,0);return b}
@@ -81,7 +90,7 @@ async function render(items,W,H){
 $('go').onclick=async()=>{
  const b=$('go'),judul=$('judul').value.trim();
  if(!judul||!$('key').value.trim())return alert('Isi judul dan API key dulu.');
- try{localStorage.setItem('vo',JSON.stringify({v:2,key:$('key').value,mt:$('mt').value,mi:$('mi').value,ms:$('ms').value,src:$('src').value,pu:$('pu').value}))}catch{}
+ try{localStorage.setItem('vo',JSON.stringify({v:2,key:$('key').value,mt:$('mt').value,mi:$('mi').value,ms:$('ms').value,src:$('src').value,pu:$('pu').value,pk:$('pk').value}))}catch{}
  b.disabled=true;$('log').textContent='';$('vid').style.display='none';$('dl').style.display='none';
  let wl;try{wl=await navigator.wakeLock?.request('screen')}catch{}
  try{
